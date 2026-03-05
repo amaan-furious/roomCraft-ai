@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DecoAI — Intelligent Room Designer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cream: #F5F0E8;
+    --warm: #E8DDD0;
+    --terracotta: #C4714A;
+    --terracotta-light: #D4895E;
+    --forest: #3D5A47;
+    --forest-light: #4E7260;
+    --ink: #1A1714;
+    --ink-soft: #3A3530;
+    --gold: #B8973A;
+    --panel-bg: rgba(245,240,232,0.96);
+    --shadow: 0 8px 40px rgba(26,23,20,0.18);
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--ink);
+    color: var(--ink);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* HEADER */
+  header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 28px;
+    background: rgba(26,23,20,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(184,151,58,0.25);
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    color: var(--cream);
+    letter-spacing: -0.5px;
+  }
+
+  .logo span { color: var(--gold); }
+
+  .header-tag {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(245,240,232,0.5);
+    background: rgba(184,151,58,0.15);
+    border: 1px solid rgba(184,151,58,0.3);
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+
+  /* CANVAS */
+  #canvas-container {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+  }
+
+  #three-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* LEFT PANEL */
+  .left-panel {
+    position: fixed;
+    top: 64px;
+    left: 0;
+    bottom: 0;
+    width: 280px;
+    background: var(--panel-bg);
+    backdrop-filter: blur(20px);
+    border-right: 1px solid rgba(26,23,20,0.12);
+    padding: 20px 16px;
+    overflow-y: auto;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--terracotta);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-title .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--terracotta);
+    display: inline-block;
+  }
+
+  /* Wall Colors */
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .color-swatch {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 3px solid transparent;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+
+  .color-swatch:hover { transform: scale(1.1); }
+  .color-swatch.active {
+    border-color: var(--terracotta);
+    box-shadow: 0 0 0 2px white, 0 0 0 4px var(--terracotta);
+  }
+
+  /* Furniture Buttons */
+  .furniture-btn {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(26,23,20,0.15);
+    background: white;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: all 0.2s ease;
+    text-align: left;
+  }
+
+  .furniture-btn:hover {
+    background: var(--terracotta);
+    color: white;
+    border-color: var(--terracotta);
+    transform: translateX(4px);
+  }
+
+  .furniture-btn .icon {
+    font-size: 1.2rem;
+    width: 28px;
+    text-align: center;
+  }
+
+  .furniture-btn .meta {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .furniture-btn .meta small {
+    font-size: 0.68rem;
+    opacity: 0.6;
+    font-weight: 400;
+  }
+
+  /* Floor selector */
+  .floor-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .floor-btn {
+    padding: 10px 6px;
+    border-radius: 8px;
+    border: 1.5px solid rgba(26,23,20,0.15);
+    background: white;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--ink);
+    text-align: center;
+    transition: all 0.2s ease;
+  }
+
+  .floor-btn:hover, .floor-btn.active {
+    background: var(--forest);
+    color: white;
+    border-color: var(--forest);
+  }
+
+  .floor-preview {
+    width: 100%;
+    height: 24px;
+    border-radius: 4px;
+    margin-bottom: 5px;
+  }
+
+  /* RIGHT PANEL — AI */
+  .right-panel {
+    position: fixed;
+    top: 64px;
+    right: 0;
+    width: 320px;
+    bottom: 0;
+    background: var(--panel-bg);
+    backdrop-filter: blur(20px);
+    border-left: 1px solid rgba(26,23,20,0.12);
+    padding: 20px 16px;
+    overflow-y: auto;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .ai-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: white;
+    background: linear-gradient(135deg, var(--terracotta), var(--gold));
+    padding: 4px 10px;
+    border-radius: 20px;
+    margin-bottom: 4px;
+  }
+
+  .ai-description {
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+    line-height: 1.6;
+    opacity: 0.8;
+  }
+
+  .style-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .style-chip {
+    padding: 6px 12px;
+    border-radius: 20px;
+    border: 1.5px solid rgba(26,23,20,0.2);
+    background: white;
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ink);
+    transition: all 0.2s ease;
+  }
+
+  .style-chip:hover, .style-chip.active {
+    background: var(--terracotta);
+    color: white;
+    border-color: var(--terracotta);
+  }
+
+  .ai-input-area {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ai-textarea {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(26,23,20,0.2);
+    background: white;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.8rem;
+    color: var(--ink);
+    resize: none;
+    height: 80px;
+    line-height: 1.5;
+    transition: border-color 0.2s;
+  }
+
+  .ai-textarea:focus {
+    outline: none;
+    border-color: var(--terracotta);
+  }
+
+  .ai-btn {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, var(--terracotta), var(--terracotta-light));
+    color: white;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    letter-spacing: 0.3px;
+  }
+
+  .ai-btn:hover {
+    background: linear-gradient(135deg, #b06040, var(--terracotta));
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(196,113,74,0.4);
+  }
+
+  .ai-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* AI Suggestions */
+  .suggestions-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .suggestion-card {
+    background: white;
+    border-radius: 12px;
+    padding: 14px;
+    border: 1.5px solid rgba(26,23,20,0.1);
+    cursor: pointer;
+    transition: all 0.25s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .suggestion-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--terracotta);
+    transform: scaleY(0);
+    transition: transform 0.25s ease;
+  }
+
+  .suggestion-card:hover {
+    border-color: var(--terracotta);
+    transform: translateX(-2px);
+    box-shadow: 4px 4px 20px rgba(196,113,74,0.15);
+  }
+
+  .suggestion-card:hover::before { transform: scaleY(1); }
+
+  .suggestion-card.applied {
+    border-color: var(--forest);
+    background: rgba(61,90,71,0.05);
+  }
+
+  .suggestion-card.applied::before {
+    background: var(--forest);
+    transform: scaleY(1);
+  }
+
+  .suggestion-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+
+  .suggestion-desc {
+    font-size: 0.73rem;
+    color: var(--ink-soft);
+    line-height: 1.5;
+    opacity: 0.8;
+  }
+
+  .suggestion-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .suggestion-tag {
+    font-size: 0.62rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: rgba(196,113,74,0.12);
+    color: var(--terracotta);
+    letter-spacing: 0.5px;
+  }
+
+  .apply-btn {
+    margin-top: 8px;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1.5px solid var(--terracotta);
+    background: transparent;
+    color: var(--terracotta);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .apply-btn:hover {
+    background: var(--terracotta);
+    color: white;
+  }
+
+  /* Loading state */
+  .ai-loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
+    background: white;
+    border-radius: 12px;
+    border: 1.5px solid rgba(196,113,74,0.3);
+  }
+
+  .loading-dots {
+    display: flex;
+    gap: 4px;
+  }
+
+  .loading-dots span {
+    width: 6px; height: 6px;
+    background: var(--terracotta);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+
+  .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+    40% { transform: translateY(-6px); opacity: 1; }
+  }
+
+  /* Bottom Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--ink);
+    color: var(--cream);
+    padding: 10px 22px;
+    border-radius: 30px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    z-index: 200;
+    transition: transform 0.3s ease;
+    border: 1px solid rgba(184,151,58,0.3);
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Placed items list */
+  .placed-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+
+  .placed-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: white;
+    border: 1px solid rgba(26,23,20,0.1);
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+  }
+
+  .remove-item {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--terracotta);
+    font-size: 0.9rem;
+    padding: 0 2px;
+    line-height: 1;
+    transition: transform 0.2s;
+  }
+
+  .remove-item:hover { transform: scale(1.3); }
+
+  .empty-state {
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+    opacity: 0.5;
+    text-align: center;
+    padding: 10px;
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(26,23,20,0.2); border-radius: 2px; }
+
+  /* API key modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(26,23,20,0.7);
+    backdrop-filter: blur(8px);
+    z-index: 300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .modal {
+    background: var(--cream);
+    border-radius: 20px;
+    padding: 32px;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: var(--shadow);
+  }
+
+  .modal h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+
+  .modal p {
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+    line-height: 1.6;
+    margin-bottom: 16px;
+    opacity: 0.8;
+  }
+
+  .modal input {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(26,23,20,0.2);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    color: var(--ink);
+    background: white;
+    margin-bottom: 12px;
+  }
+
+  .modal input:focus { outline: none; border-color: var(--terracotta); }
+
+  .modal-btn {
+    width: 100%;
+    padding: 13px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, var(--terracotta), var(--terracotta-light));
+    color: white;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: 8px;
+    transition: all 0.2s;
+  }
+
+  .modal-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+
+  .modal-skip {
+    width: 100%;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(26,23,20,0.2);
+    background: transparent;
+    color: var(--ink-soft);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .modal-skip:hover { background: rgba(26,23,20,0.05); }
+
+  .modal-note {
+    font-size: 0.7rem;
+    color: var(--ink-soft);
+    opacity: 0.6;
+    text-align: center;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+
+<!-- API KEY MODAL -->
+<div class="modal-overlay" id="apiModal">
+  <div class="modal">
+    <div class="ai-badge">✦ Powered by Gemini</div>
+    <h2>Enter your Gemini Key</h2>
+    <p>DecoAI uses <strong>Google Gemini</strong> for intelligent decor suggestions. Get a <strong>free</strong> API key at <strong>aistudio.google.com</strong> → "Get API Key". No credit card needed!</p>
+    <input type="password" id="apiKeyInput" placeholder="AIza..." />
+    <button class="modal-btn" onclick="saveApiKey()">Start Designing ✦</button>
+    <button class="modal-skip" onclick="skipApiKey()">Skip — use demo suggestions</button>
+    <p class="modal-note">Free key at aistudio.google.com → Get API Key</p>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Deco<span>AI</span></div>
+  <div class="header-tag">✦ AI Room Designer</div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div style="font-size:0.82rem;color:rgba(245,240,232,0.85);letter-spacing:1px;font-weight:500;">Designed by <span style="color:var(--gold);font-weight:700;font-size:0.9rem;">Amaan</span></div>
+    <button onclick="takeScreenshot()" style="display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;border:1px solid rgba(184,151,58,0.4);background:rgba(184,151,58,0.12);color:var(--gold);font-family:'DM Sans',sans-serif;font-size:0.7rem;font-weight:600;cursor:pointer;letter-spacing:0.5px;transition:all 0.2s ease;" onmouseover="this.style.background='var(--gold)';this.style.color='var(--ink)'" onmouseout="this.style.background='rgba(184,151,58,0.12)';this.style.color='var(--gold)'">📸 Save Room</button>
+  </div>
+</header>
+
+<!-- Flash overlay -->
+<div id="flashOverlay" style="position:fixed;inset:0;background:white;z-index:999;opacity:0;pointer-events:none;transition:opacity 0.08s ease;"></div>
+
+<!-- 3D CANVAS -->
+<div id="canvas-container">
+  <canvas id="three-canvas"></canvas>
+</div>
+
+<!-- LEFT PANEL -->
+<div class="left-panel">
+
+  <!-- Wall Color -->
+  <div>
+    <div class="section-title"><span class="dot"></span>Wall Color</div>
+    <div class="color-grid" id="wallColors"></div>
+  </div>
+
+  <!-- Floor -->
+  <div>
+    <div class="section-title"><span class="dot"></span>Flooring</div>
+    <div class="floor-grid" id="floorOptions"></div>
+  </div>
+
+  <!-- Furniture -->
+  <div>
+    <div class="section-title"><span class="dot"></span>Add Furniture</div>
+    <div style="display:flex;flex-direction:column;gap:7px;" id="furnitureButtons"></div>
+  </div>
+
+  <!-- Placed Items -->
+  <div>
+    <div class="section-title"><span class="dot"></span>Room Items</div>
+    <div class="placed-list" id="placedList">
+      <div class="empty-state">No furniture added yet</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- RIGHT PANEL — AI -->
+<div class="right-panel">
+  <div>
+    <div class="ai-badge">✦ Generative AI</div>
+    <div style="height:8px;"></div>
+    <div class="section-title"><span class="dot"></span>Style Advisor</div>
+    <div class="ai-description">Tell the AI your dream aesthetic and it will generate 3–5 personalized decor configurations for your room.</div>
+  </div>
+
+  <!-- Quick chips -->
+  <div>
+    <div style="font-size:0.72rem;font-weight:600;color:var(--ink-soft);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;">Quick Styles</div>
+    <div class="style-chips" id="styleChips"></div>
+  </div>
+
+  <!-- Custom Input -->
+  <div class="ai-input-area">
+    <div style="font-size:0.72rem;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:1px;">Describe Your Vision</div>
+    <textarea class="ai-textarea" id="aiPrompt" placeholder="e.g. I love warm, cozy spaces with natural wood textures and earthy tones…"></textarea>
+    <button class="ai-btn" id="generateBtn" onclick="generateSuggestions()">
+      <span>✦</span> Generate Decor Ideas
+    </button>
+  </div>
+
+  <!-- Results -->
+  <div id="suggestionsArea"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// =====================================================
+// STATE
+// =====================================================
+let apiKey = '';
+let useDemoMode = false;
+let activeStyleChip = null;
+let placedObjects = [];
+let appliedSuggestionIndex = -1;
+
+const WALL_COLORS = [
+  { hex: '#F5F0E8', name: 'Cream' },
+  { hex: '#E8D5C0', name: 'Sand' },
+  { hex: '#C8B99A', name: 'Linen' },
+  { hex: '#8B7355', name: 'Walnut' },
+  { hex: '#B5C4B1', name: 'Sage' },
+  { hex: '#7A9E9F', name: 'Teal' },
+  { hex: '#4A6FA5', name: 'Navy' },
+  { hex: '#D4A5A5', name: 'Rose' },
+  { hex: '#C9C5BA', name: 'Stone' },
+  { hex: '#3D3D3D', name: 'Charcoal' },
+  { hex: '#FFFFFF', name: 'White' },
+  { hex: '#E8E0D0', name: 'Pearl' },
+];
+
+const FLOOR_OPTIONS = [
+  { name: 'Oak', color: '#C4A47C' },
+  { name: 'Dark', color: '#5C3D2E' },
+  { name: 'Marble', color: '#E8E8E8' },
+  { name: 'Slate', color: '#6B7280' },
+  { name: 'Pine', color: '#D4A964' },
+  { name: 'Ebony', color: '#2C1810' },
+];
+
+const FURNITURE_ITEMS = [
+  { name: 'Sofa', icon: '🛋️', desc: '3-seater couch', color: 0x8B7355, w: 2.4, h: 0.8, d: 0.9 },
+  { name: 'Coffee Table', icon: '☕', desc: 'Low centre table', color: 0x6B4423, w: 1.2, h: 0.4, d: 0.7 },
+  { name: 'Bookshelf', icon: '📚', desc: 'Tall bookcase', color: 0x5C3D2E, w: 0.8, h: 1.9, d: 0.35 },
+  { name: 'Armchair', icon: '🪑', desc: 'Accent chair', color: 0xC4A47C, w: 0.9, h: 0.85, d: 0.85 },
+  { name: 'Floor Lamp', icon: '💡', desc: 'Standing lamp', color: 0xD4B483, w: 0.25, h: 1.7, d: 0.25 },
+  { name: 'Rug', icon: '🟫', desc: 'Area rug', color: 0xA07850, w: 2.2, h: 0.02, d: 1.6 },
+  { name: 'Plant', icon: '🪴', desc: 'Indoor plant', color: 0x4A7C59, w: 0.4, h: 1.1, d: 0.4 },
+  { name: 'TV Stand', icon: '📺', desc: 'Media unit', color: 0x3D2B1F, w: 1.8, h: 0.6, d: 0.45 },
+];
+
+const STYLE_CHIPS = [
+  'Modern Minimalist', 'Cozy Scandinavian', 'Boho Chic',
+  'Industrial Loft', 'Japandi', 'Classic Luxe', 'Coastal Breeze'
+];
+
+const DEMO_SUGGESTIONS = {
+  'Modern Minimalist': [
+    { title: 'Clean Canvas', desc: 'White walls, oak flooring, a sleek low sofa, and a single floor lamp. Negative space is the hero.', tags: ['Minimal', 'Bright', 'Airy'], wall: '#FFFFFF', floor: 2, furniture: ['Sofa', 'Floor Lamp'] },
+    { title: 'Grey Matter', desc: 'Charcoal feature wall, light grey sofa, glass coffee table. Monochrome with warm wood accents.', tags: ['Monochrome', 'Urban', 'Sleek'], wall: '#3D3D3D', floor: 0, furniture: ['Sofa', 'Coffee Table'] },
+    { title: 'Nordic Nudge', desc: 'Pearl walls, pine floors, armchair and a potted plant. Effortlessly calm and functional.', tags: ['Nordic', 'Calm', 'Natural'], wall: '#E8E0D0', floor: 4, furniture: ['Armchair', 'Plant'] },
+  ],
+  'Cozy Scandinavian': [
+    { title: 'Hygge Haven', desc: 'Warm linen walls, oak floors, sofa with a rug, and soft floor lamp glow. Pure comfort.', tags: ['Warm', 'Hygge', 'Textured'], wall: '#C8B99A', floor: 0, furniture: ['Sofa', 'Rug', 'Floor Lamp'] },
+    { title: 'Winter Cabin', desc: 'Stone walls, dark wood floors, an armchair with a bookshelf. Ideal for long evenings.', tags: ['Rustic', 'Books', 'Warm'], wall: '#C9C5BA', floor: 1, furniture: ['Armchair', 'Bookshelf'] },
+    { title: 'Morning Birch', desc: 'White walls, pine floors, sofa + plant. Sunlit, fresh, and alive.', tags: ['Fresh', 'Natural', 'Light'], wall: '#FFFFFF', floor: 4, furniture: ['Sofa', 'Plant', 'Coffee Table'] },
+  ],
+  'default': [
+    { title: 'Warm Earth', desc: 'Terracotta-inspired palette — sand walls, walnut floors, sofa with a patterned rug underneath.', tags: ['Earthy', 'Rich', 'Layered'], wall: '#E8D5C0', floor: 1, furniture: ['Sofa', 'Rug', 'Plant'] },
+    { title: 'Sage Retreat', desc: 'Sage walls, oak floors, armchair plus a tall bookshelf. Calm intellectual energy.', tags: ['Sage', 'Books', 'Calm'], wall: '#B5C4B1', floor: 0, furniture: ['Armchair', 'Bookshelf', 'Floor Lamp'] },
+    { title: 'Midnight Modern', desc: 'Charcoal walls, ebony floors, TV stand and sofa face each other. Dramatic and curated.', tags: ['Dark', 'Drama', 'Modern'], wall: '#3D3D3D', floor: 5, furniture: ['Sofa', 'TV Stand', 'Coffee Table'] },
+    { title: 'Ocean Breeze', desc: 'Teal walls, marble floor, armchair and a plant near the window. Mediterranean spirit.', tags: ['Coastal', 'Vibrant', 'Fresh'], wall: '#7A9E9F', floor: 2, furniture: ['Armchair', 'Plant', 'Coffee Table'] },
+    { title: 'Rosy Warmth', desc: 'Dusty rose walls, pine floors, sofa and lamp. Romantic and welcoming.', tags: ['Romantic', 'Warm', 'Soft'], wall: '#D4A5A5', floor: 4, furniture: ['Sofa', 'Floor Lamp', 'Rug'] },
+  ]
+};
+
+// =====================================================
+// THREE.JS SETUP
+// =====================================================
+const canvas = document.getElementById('three-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1A1714);
+scene.fog = new THREE.Fog(0x1A1714, 15, 30);
+
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
+camera.position.set(0, 3.5, 7);
+camera.lookAt(0, 0.5, 0);
+
+// Lights
+const ambient = new THREE.AmbientLight(0xFFF5E4, 0.6);
+scene.add(ambient);
+
+const sunLight = new THREE.DirectionalLight(0xFFF0D0, 1.2);
+sunLight.position.set(5, 8, 5);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 2048;
+sunLight.shadow.mapSize.height = 2048;
+sunLight.shadow.camera.near = 0.5;
+sunLight.shadow.camera.far = 30;
+sunLight.shadow.camera.left = -8;
+sunLight.shadow.camera.right = 8;
+sunLight.shadow.camera.top = 8;
+sunLight.shadow.camera.bottom = -8;
+scene.add(sunLight);
+
+const fillLight = new THREE.DirectionalLight(0xC8D8E8, 0.4);
+fillLight.position.set(-5, 3, -2);
+scene.add(fillLight);
+
+const warmPoint = new THREE.PointLight(0xFFD080, 0.8, 10);
+warmPoint.position.set(2, 2.5, 2);
+scene.add(warmPoint);
+
+// ROOM
+const roomGroup = new THREE.Group();
+scene.add(roomGroup);
+
+const ROOM_W = 8, ROOM_H = 3.5, ROOM_D = 7;
+let wallMat, floorMat;
+
+function buildRoom(wallColor = 0xF5F0E8, floorColor = 0xC4A47C) {
+  while (roomGroup.children.length > 0) roomGroup.remove(roomGroup.children[0]);
+
+  wallMat = new THREE.MeshLambertMaterial({ color: wallColor });
+  floorMat = new THREE.MeshLambertMaterial({ color: floorColor });
+  const ceilMat = new THREE.MeshLambertMaterial({ color: 0xFAF6F0 });
+
+  // Floor
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  roomGroup.add(floor);
+
+  // Ceiling
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), ceilMat);
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.y = ROOM_H;
+  roomGroup.add(ceil);
+
+  // Back wall
+  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_H), wallMat);
+  backWall.position.set(0, ROOM_H/2, -ROOM_D/2);
+  backWall.receiveShadow = true;
+  roomGroup.add(backWall);
+
+  // Left wall
+  const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_D, ROOM_H), wallMat);
+  leftWall.rotation.y = Math.PI / 2;
+  leftWall.position.set(-ROOM_W/2, ROOM_H/2, 0);
+  leftWall.receiveShadow = true;
+  roomGroup.add(leftWall);
+
+  // Right wall
+  const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_D, ROOM_H), wallMat);
+  rightWall.rotation.y = -Math.PI / 2;
+  rightWall.position.set(ROOM_W/2, ROOM_H/2, 0);
+  rightWall.receiveShadow = true;
+  roomGroup.add(rightWall);
+
+  // Window on back wall
+  addWindow();
+  // Skirting boards
+  addSkirting();
+}
+
+function addWindow() {
+  const frameMat = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+  const glassMat = new THREE.MeshLambertMaterial({ color: 0x87CEEB, transparent: true, opacity: 0.3 });
+
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.0, 0.08), frameMat);
+  frame.position.set(1.5, 1.8, -ROOM_D/2 + 0.01);
+  roomGroup.add(frame);
+
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.8, 0.04), glassMat);
+  glass.position.set(1.5, 1.8, -ROOM_D/2 + 0.03);
+  roomGroup.add(glass);
+
+  // Window light
+  const winLight = new THREE.RectAreaLight(0xFFF5E0, 3, 1.4, 1.8);
+  winLight.position.set(1.5, 1.8, -ROOM_D/2 + 0.5);
+  winLight.lookAt(1.5, 1.8, 0);
+  scene.add(winLight);
+}
+
+function addSkirting() {
+  const skirtMat = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+  const skirtH = 0.08;
+
+  const positions = [
+    { pos: [0, skirtH/2, -ROOM_D/2 + 0.01], rot: [0,0,0], w: ROOM_W },
+    { pos: [-ROOM_W/2 + 0.01, skirtH/2, 0], rot: [0, Math.PI/2, 0], w: ROOM_D },
+    { pos: [ROOM_W/2 - 0.01, skirtH/2, 0], rot: [0, -Math.PI/2, 0], w: ROOM_D },
+  ];
+
+  positions.forEach(({ pos, rot, w }) => {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(w, skirtH, 0.04), skirtMat);
+    s.position.set(...pos);
+    s.rotation.set(...rot);
+    roomGroup.add(s);
+  });
+}
+
+// FURNITURE in scene
+const furnitureGroup = new THREE.Group();
+scene.add(furnitureGroup);
+
+const FURNITURE_POSITIONS = [
+  [0, 0, -1.5],   // center-back
+  [-1.5, 0, 0],   // left
+  [1.5, 0, 0],    // right
+  [-2.5, 0, -2],  // back-left
+  [2.5, 0, -2],   // back-right
+  [0, 0, 1],      // center-front
+  [-1, 0, 1.5],   // front-left
+  [2, 0, 1.5],    // front-right
+];
+
+let positionIndex = 0;
+
+function addFurniture(item) {
+  const pos = FURNITURE_POSITIONS[positionIndex % FURNITURE_POSITIONS.length];
+  positionIndex++;
+
+  const mat = new THREE.MeshLambertMaterial({ color: item.color });
+  const geo = new THREE.BoxGeometry(item.w, item.h, item.d);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(pos[0], item.h/2 + 0.01, pos[2]);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData = { name: item.name };
+
+  // Sofa legs detail
+  if (item.name === 'Sofa') {
+    const legMat = new THREE.MeshLambertMaterial({ color: 0x3D2B1F });
+    [[-0.9, -0.3], [0.9, -0.3], [-0.9, 0.3], [0.9, 0.3]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.08), legMat);
+      leg.position.set(lx, -item.h/2 + 0.075, lz);
+      mesh.add(leg);
+    });
+    const backrest = new THREE.Mesh(new THREE.BoxGeometry(item.w, 0.5, 0.15), mat);
+    backrest.position.set(0, 0.45, -item.d/2 + 0.075);
+    mesh.add(backrest);
+  }
+
+  // Lamp detail
+  if (item.name === 'Floor Lamp') {
+    const shadeMat = new THREE.MeshLambertMaterial({ color: 0xF5E6C8 });
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.15, 0.3, 8), shadeMat);
+    shade.position.y = 0.5;
+    mesh.add(shade);
+    const pointLight = new THREE.PointLight(0xFFD080, 0.6, 3);
+    pointLight.position.set(pos[0], item.h + 0.5, pos[2]);
+    scene.add(pointLight);
+  }
+
+  // Plant
+  if (item.name === 'Plant') {
+    const potMat = new THREE.MeshLambertMaterial({ color: 0xC4714A });
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.25, 8), potMat);
+    pot.position.y = -item.h/2 + 0.125;
+    mesh.add(pot);
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0x2D6A4F });
+    const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), leafMat);
+    leaves.position.y = 0.35;
+    mesh.add(leaves);
+  }
+
+  furnitureGroup.add(mesh);
+  return mesh;
+}
+
+function clearFurniture() {
+  while (furnitureGroup.children.length > 0) furnitureGroup.remove(furnitureGroup.children[0]);
+  placedObjects = [];
+  positionIndex = 0;
+  updatePlacedList();
+}
+
+// Camera orbit
+let isDragging = false, prevX = 0, prevY = 0;
+let cameraTheta = 0, cameraPhi = 0.4, cameraRadius = 7;
+
+canvas.addEventListener('mousedown', e => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
+canvas.addEventListener('mouseup', () => isDragging = false);
+canvas.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  const dx = (e.clientX - prevX) * 0.005;
+  const dy = (e.clientY - prevY) * 0.005;
+  cameraTheta -= dx;
+  cameraPhi = Math.max(0.1, Math.min(1.2, cameraPhi - dy));
+  prevX = e.clientX; prevY = e.clientY;
+});
+
+canvas.addEventListener('wheel', e => {
+  cameraRadius = Math.max(4, Math.min(12, cameraRadius + e.deltaY * 0.01));
+}, { passive: true });
+
+// Resize
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+// Animate
+let currentWallColor = 0xF5F0E8;
+let currentFloorColor = 0xC4A47C;
+buildRoom(currentWallColor, currentFloorColor);
+
+function animate() {
+  requestAnimationFrame(animate);
+  resize();
+
+  camera.position.x = cameraRadius * Math.sin(cameraTheta) * Math.cos(cameraPhi);
+  camera.position.y = cameraRadius * Math.sin(cameraPhi) + 0.5;
+  camera.position.z = cameraRadius * Math.cos(cameraTheta) * Math.cos(cameraPhi);
+  camera.lookAt(0, 0.8, -0.5);
+
+  renderer.render(scene, camera);
+}
+animate();
+
+// =====================================================
+// UI SETUP
+// =====================================================
+
+// Wall Colors
+const wallColorsEl = document.getElementById('wallColors');
+WALL_COLORS.forEach((c, i) => {
+  const swatch = document.createElement('div');
+  swatch.className = 'color-swatch' + (i === 0 ? ' active' : '');
+  swatch.style.background = c.hex;
+  swatch.title = c.name;
+  if (c.hex === '#FFFFFF' || c.hex === '#F5F0E8') swatch.style.border = '1.5px solid rgba(0,0,0,0.15)';
+  swatch.onclick = () => {
+    document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+    swatch.classList.add('active');
+    currentWallColor = parseInt(c.hex.replace('#',''), 16);
+    buildRoom(currentWallColor, currentFloorColor);
+    showToast(`Wall color: ${c.name}`);
+  };
+  wallColorsEl.appendChild(swatch);
+});
+
+// Floor
+const floorEl = document.getElementById('floorOptions');
+FLOOR_OPTIONS.forEach((f, i) => {
+  const btn = document.createElement('div');
+  btn.className = 'floor-btn' + (i === 0 ? ' active' : '');
+  btn.innerHTML = `<div class="floor-preview" style="background:${f.color}"></div>${f.name}`;
+  btn.onclick = () => {
+    document.querySelectorAll('.floor-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFloorColor = parseInt(f.color.replace('#',''), 16);
+    buildRoom(currentWallColor, currentFloorColor);
+    showToast(`Flooring: ${f.name}`);
+  };
+  floorEl.appendChild(btn);
+});
+
+// Furniture buttons
+const furnitureEl = document.getElementById('furnitureButtons');
+FURNITURE_ITEMS.forEach(item => {
+  const btn = document.createElement('button');
+  btn.className = 'furniture-btn';
+  btn.innerHTML = `<span class="icon">${item.icon}</span><div class="meta"><strong>${item.name}</strong><small>${item.desc}</small></div>`;
+  btn.onclick = () => {
+    addFurniture(item);
+    placedObjects.push(item.name);
+    updatePlacedList();
+    showToast(`${item.name} added to room`);
+  };
+  furnitureEl.appendChild(btn);
+});
+
+// Style chips
+const chipsEl = document.getElementById('styleChips');
+STYLE_CHIPS.forEach(style => {
+  const chip = document.createElement('div');
+  chip.className = 'style-chip';
+  chip.textContent = style;
+  chip.onclick = () => {
+    document.querySelectorAll('.style-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    activeStyleChip = style;
+    document.getElementById('aiPrompt').value = style;
+  };
+  chipsEl.appendChild(chip);
+});
+
+function updatePlacedList() {
+  const listEl = document.getElementById('placedList');
+  if (placedObjects.length === 0) {
+    listEl.innerHTML = '<div class="empty-state">No furniture added yet</div>';
+    return;
+  }
+  listEl.innerHTML = placedObjects.map((name, i) =>
+    `<div class="placed-item">
+      <span>${FURNITURE_ITEMS.find(f=>f.name===name)?.icon || '📦'} ${name}</span>
+      <button class="remove-item" onclick="removeFurnitureAt(${i})">✕</button>
+    </div>`
+  ).join('');
+}
+
+function removeFurnitureAt(index) {
+  placedObjects.splice(index, 1);
+  // Rebuild furniture from remaining
+  while (furnitureGroup.children.length > 0) furnitureGroup.remove(furnitureGroup.children[0]);
+  positionIndex = 0;
+  placedObjects.forEach(name => {
+    const item = FURNITURE_ITEMS.find(f => f.name === name);
+    if (item) addFurniture(item);
+  });
+  updatePlacedList();
+}
+
+// =====================================================
+// AI SUGGESTIONS
+// =====================================================
+
+async function generateSuggestions() {
+  const prompt = document.getElementById('aiPrompt').value.trim();
+  if (!prompt) { showToast('Enter a style description first!'); return; }
+
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span>⋯</span> Generating...';
+
+  const area = document.getElementById('suggestionsArea');
+  area.innerHTML = `
+    <div class="ai-loading">
+      <div class="loading-dots"><span></span><span></span><span></span></div>
+      <span style="font-size:0.78rem;color:var(--ink-soft)">AI is designing your room…</span>
+    </div>`;
+
+  if (useDemoMode || !apiKey) {
+    await new Promise(r => setTimeout(r, 1800));
+    const key = Object.keys(DEMO_SUGGESTIONS).find(k => prompt.toLowerCase().includes(k.toLowerCase())) || 'default';
+    renderSuggestions(DEMO_SUGGESTIONS[key]);
+    btn.disabled = false;
+    btn.innerHTML = '<span>✦</span> Generate Decor Ideas';
+    return;
+  }
+
+  try {
+    const systemPrompt = `You are a professional interior designer AI. Generate exactly 4 home decor suggestions based on user input.
+Return ONLY a JSON array, no other text, no markdown, no backticks. Each suggestion has:
+- title: catchy name (2-3 words)
+- desc: description (1-2 sentences, max 80 chars)
+- tags: array of 3 style tags
+- wall: hex color string (e.g. "#F5F0E8")
+- floor: number 0-5 (0=Oak, 1=Dark, 2=Marble, 3=Slate, 4=Pine, 5=Ebony)
+- furniture: array of furniture names from: ["Sofa","Coffee Table","Bookshelf","Armchair","Floor Lamp","Rug","Plant","TV Stand"]`;
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `${systemPrompt}\n\nCreate 4 room decor suggestions for this aesthetic: "${prompt}"`
+            }]
+          }],
+          generationConfig: { temperature: 0.8, maxOutputTokens: 1000 }
+        })
+      }
+    );
+
+    const data = await response.json();
+    if (data.error) throw new Error(data.error.message);
+    const text = data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
+    const suggestions = JSON.parse(text);
+    renderSuggestions(suggestions);
+  } catch (err) {
+    console.error(err);
+    showToast('AI error — showing demo suggestions');
+    const key = Object.keys(DEMO_SUGGESTIONS).find(k => prompt.toLowerCase().includes(k.toLowerCase())) || 'default';
+    renderSuggestions(DEMO_SUGGESTIONS[key]);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<span>✦</span> Generate Decor Ideas';
+}
+
+function renderSuggestions(suggestions) {
+  const area = document.getElementById('suggestionsArea');
+  area.innerHTML = `<div class="section-title"><span class="dot"></span>AI Suggestions</div><div class="suggestions-container" id="suggCards"></div>`;
+  const container = document.getElementById('suggCards');
+
+  suggestions.forEach((s, i) => {
+    const card = document.createElement('div');
+    card.className = 'suggestion-card';
+    card.id = `sugg-${i}`;
+    card.innerHTML = `
+      <div class="suggestion-title">${s.title}</div>
+      <div class="suggestion-desc">${s.desc}</div>
+      <div class="suggestion-tags">${(s.tags||[]).map(t=>`<span class="suggestion-tag">${t}</span>`).join('')}</div>
+      <button class="apply-btn" onclick="applySuggestion(${i}, ${JSON.stringify(s).replace(/"/g,'&quot;')})">Apply to Room →</button>`;
+    container.appendChild(card);
+  });
+  showToast(`${suggestions.length} decor ideas generated!`);
+}
+
+function applySuggestion(index, s) {
+  // Set wall color
+  const wallHex = s.wall;
+  currentWallColor = parseInt(wallHex.replace('#',''), 16);
+
+  // Set floor
+  const floor = FLOOR_OPTIONS[s.floor] || FLOOR_OPTIONS[0];
+  currentFloorColor = parseInt(floor.color.replace('#',''), 16);
+  document.querySelectorAll('.floor-btn').forEach((b, i) => {
+    b.classList.toggle('active', i === s.floor);
+  });
+
+  // Update wall swatch
+  const matchingSwatch = Array.from(document.querySelectorAll('.color-swatch')).find(sw =>
+    sw.style.background === wallHex || sw.title === s.wall
+  );
+  document.querySelectorAll('.color-swatch').forEach(sw => sw.classList.remove('active'));
+  if (matchingSwatch) matchingSwatch.classList.add('active');
+
+  buildRoom(currentWallColor, currentFloorColor);
+  clearFurniture();
+
+  // Add furniture
+  if (s.furniture && Array.isArray(s.furniture)) {
+    s.furniture.forEach(name => {
+      const item = FURNITURE_ITEMS.find(f => f.name === name);
+      if (item) {
+        addFurniture(item);
+        placedObjects.push(name);
+      }
+    });
+    updatePlacedList();
+  }
+
+  // Mark card as applied
+  document.querySelectorAll('.suggestion-card').forEach(c => c.classList.remove('applied'));
+  const card = document.getElementById(`sugg-${index}`);
+  if (card) {
+    card.classList.add('applied');
+    card.querySelector('.apply-btn').textContent = '✓ Applied';
+  }
+
+  appliedSuggestionIndex = index;
+  showToast(`"${s.title}" applied to your room!`);
+}
+
+// =====================================================
+// SCREENSHOT
+// =====================================================
+function takeScreenshot() {
+  const flash = document.getElementById('flashOverlay');
+  flash.style.opacity = '0.6';
+  setTimeout(() => flash.style.opacity = '0', 200);
+  renderer.render(scene, camera);
+  const dataURL = canvas.toDataURL('image/png');
+  const link = document.createElement('a');
+  link.download = `amaan-decoai-room-${Date.now()}.png`;
+  link.href = dataURL;
+  link.click();
+  showToast('📸 Room saved as PNG!');
+}
+
+// =====================================================
+// API KEY MODAL
+// =====================================================
+function saveApiKey() {
+  const input = document.getElementById('apiKeyInput').value.trim();
+  if (!input.startsWith('AIza') && input.length < 10) { showToast('Invalid Gemini API key format'); return; }
+  apiKey = input;
+  document.getElementById('apiModal').style.display = 'none';
+}
+
+function skipApiKey() {
+  useDemoMode = true;
+  document.getElementById('apiModal').style.display = 'none';
+}
+
+// =====================================================
+// TOAST
+// =====================================================
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Also allow pressing Enter on API key field
+document.getElementById('apiKeyInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveApiKey();
+});
+</script>
+</body>
+</html>
